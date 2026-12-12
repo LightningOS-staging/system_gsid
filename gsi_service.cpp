@@ -363,7 +363,8 @@ binder::Status GsiService::enableGsi(bool one_shot, const std::string& dsuSlot, 
 
 binder::Status GsiService::isGsiEnabled(bool* _aidl_return) {
     ENFORCE_SYSTEM_OR_SHELL;
-    std::lock_guard<std::mutex> guard(lock_);
+    // Note: No lock_guard is needed here because GetInstallStatus() only accesses
+    // global/static filesystem status and does not touch any GsiService member fields.
     std::string boot_key;
     if (!GetInstallStatus(&boot_key)) {
         *_aidl_return = false;
@@ -410,7 +411,8 @@ binder::Status GsiService::disableGsi(bool* _aidl_return) {
 
 binder::Status GsiService::isGsiRunning(bool* _aidl_return) {
     ENFORCE_SYSTEM_OR_SHELL;
-    std::lock_guard<std::mutex> guard(lock_);
+    // Note: No lock_guard is needed here because IsGsiRunning() only accesses
+    // global/static filesystem status and does not touch any GsiService member fields.
 
     *_aidl_return = IsGsiRunning();
     return binder::Status::ok();
@@ -418,7 +420,8 @@ binder::Status GsiService::isGsiRunning(bool* _aidl_return) {
 
 binder::Status GsiService::isGsiInstalled(bool* _aidl_return) {
     ENFORCE_SYSTEM_OR_SHELL;
-    std::lock_guard<std::mutex> guard(lock_);
+    // Note: No lock_guard is needed here because IsGsiInstalled() only accesses
+    // global/static filesystem status and does not touch any GsiService member fields.
 
     *_aidl_return = IsGsiInstalled();
     return binder::Status::ok();
@@ -462,7 +465,8 @@ binder::Status GsiService::getActiveDsuSlot(std::string* _aidl_return) {
 
 binder::Status GsiService::getInstalledDsuSlots(std::vector<std::string>* _aidl_return) {
     ENFORCE_SYSTEM;
-    std::lock_guard<std::mutex> guard(lock_);
+    // Note: No lock_guard is needed here because GetInstalledDsuSlots() only accesses
+    // global/static filesystem status and does not touch any GsiService member fields.
     *_aidl_return = GetInstalledDsuSlots();
     return binder::Status::ok();
 }
@@ -904,8 +908,9 @@ int GsiService::ValidateInstallParams(std::string& install_dir) {
     // If no install path was specified, use the default path. We also allow
     // specifying the top-level folder, and then we choose the correct location
     // underneath.
-    if (install_dir.empty() || install_dir == "/data/gsi") {
-        install_dir = kDefaultDsuImageFolder;
+    if (install_dir.empty() || install_dir == "/data/gsi" ||
+        install_dir == kDefaultDsuImageFolder) {
+        install_dir = kDefaultDsuImageFolder + "dsu"s;
     }
 
     if (access(install_dir.c_str(), F_OK) != 0 && (errno == ENOENT)) {
